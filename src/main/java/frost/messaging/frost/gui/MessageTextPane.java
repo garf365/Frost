@@ -23,7 +23,6 @@ package frost.messaging.frost.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
@@ -33,7 +32,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -67,7 +65,7 @@ import org.slf4j.LoggerFactory;
 import frost.Core;
 import frost.MainFrame;
 import frost.Settings;
-import frost.ext.Execute;
+import frost.ext.UriOpener;
 import frost.fileTransfer.download.DownloadManager;
 import frost.fileTransfer.download.FrostDownloadItem;
 import frost.gui.AddNewDownloadsDialog;
@@ -1148,17 +1146,6 @@ public class MessageTextPane extends JPanel {
 
     }
 
-    private static boolean isDesktopBrowseSupported() {
-		return Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE);
-	}
-
-	/**
-	 * Desktop BROWSE is often unsupported on Linux, fall back to xdg-open if allowed.
-	 */
-	private static boolean isXdgOpenAllowed() {
-		return Execute.isLinux() && Core.frostSettings.getBoolean(Settings.UNSAFE_OPEN_IN_BROWSER);
-	}
-
 	/**
 	 * @return true if a browser address is configured and there is a way to open it
 	 */
@@ -1167,7 +1154,7 @@ public class MessageTextPane extends JPanel {
 		if ((browserAddress == null) || (browserAddress.length() == 0)) {
 			return false;
 		}
-		return isDesktopBrowseSupported() || isXdgOpenAllowed();
+		return UriOpener.canOpen();
 	}
 
     private void openFileInBrowser_action(final List<String> items) {
@@ -1175,7 +1162,6 @@ public class MessageTextPane extends JPanel {
 			logger.warn("Cannot open in browser: no browser address or browse action not supported");
 			return;
 		}
-		final boolean desktopBrowse = isDesktopBrowseSupported();
 
 		final String browserAddress = Core.frostSettings.getString(Settings.BROWSER_ADDRESS);
 		if ((items == null) || (items.size() < 1)) {
@@ -1188,13 +1174,7 @@ public class MessageTextPane extends JPanel {
 				final URI uri = new URI(browserURI.getScheme(), browserURI
 						.getSchemeSpecificPart()
 						+ key, null);
-				if (desktopBrowse) {
-					Desktop.getDesktop().browse(uri);
-				} else {
-					Execute.runtimeExec(new String[] { "xdg-open", uri.toASCIIString() });
-				}
-			} catch (IOException ex) {
-				logger.error("IOException", ex);
+				UriOpener.open(uri);
 			} catch (URISyntaxException e) {
 				logger.error("URISyntaxException", e);
 			}
